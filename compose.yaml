@@ -1,0 +1,49 @@
+x-app: &app
+  build: .
+  environment: &env
+    SPRING_DATASOURCE_URL: jdbc:postgresql://db/folha
+    SPRING_DATASOURCE_USERNAME: folha
+    SPRING_DATASOURCE_PASSWORD: ${DEMO_PASS:?defina DEMO_PASS}
+    SPRING_RABBITMQ_HOST: broker
+    SPRING_RABBITMQ_USERNAME: folha
+    SPRING_RABBITMQ_PASSWORD: ${DEMO_PASS}
+  depends_on:
+    db: { condition: service_healthy }
+    broker: { condition: service_healthy }
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: folha
+      POSTGRES_PASSWORD: ${DEMO_PASS}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "folha"]
+      interval: 3s
+      retries: 20
+  broker:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: folha
+      RABBITMQ_DEFAULT_PASS: ${DEMO_PASS}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      retries: 20
+  api:
+    <<: *app
+    environment:
+      <<: *env
+      SPRING_PROFILES_ACTIVE: api
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/eventos"]
+      interval: 4s
+      retries: 30
+  worker:
+    <<: *app
+    environment:
+      <<: *env
+      SPRING_PROFILES_ACTIVE: worker
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+    depends_on:
+      api: { condition: service_healthy }
