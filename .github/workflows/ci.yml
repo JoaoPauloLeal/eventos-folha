@@ -13,7 +13,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - run: mvn -B -ntp verify
+      - run: mvn -s ci-settings.xml -B -ntp verify
       - uses: actions/setup-node@v4
         with:
           node-version: 24
